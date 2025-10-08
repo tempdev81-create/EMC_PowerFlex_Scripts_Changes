@@ -1,0 +1,144 @@
+### for the Active discovery script 
+
+
+import com.santaba.agent.groovyapi.http.HTTP
+import groovy.json.JsonSlurper
+import groovy.json.JsonOutput
+
+// Get host properties
+hostname = hostProps.get("system.hostname")
+user = hostProps.get("scaleio.user")
+pass = hostProps.get("scaleio.pass")
+
+// Initialize JSON parser
+JsonSlurper slurper = new JsonSlurper()
+
+// Create HTTP client
+def httpClient = HTTP.open(hostname, 443)
+
+// Get authentication token
+def token = getToken(httpClient, user, pass)
+
+if (token == null) {
+    println "Could not get a valid token, exiting"
+    return 1
+}
+
+try {
+    // Map to store FaultSet and ProtectionDomain names
+    Map kv_map = [:]
+
+    // Fetch and map FaultSet instances
+    def faultSets = slurper.parseText(getAPIOutput(httpClient, token, '/api/types/FaultSet/instances'))
+    faultSets.each { instance ->
+        kv_map[instance.id] = instance.name
+    }
+
+    // Fetch and map ProtectionDomain instances
+    def protectionDomains = slurper.parseText(getAPIOutput(httpClient, token, '/api/types/ProtectionDomain/instances'))
+    protectionDomains.each { instance ->
+        kv_map[instance.id] = instance.name
+    }
+
+    // Fetch Sds instances
+    def sdsOutput = getAPIOutput(httpClient, token, '/api/types/Sds/instances')
+    slurper.parseText(sdsOutput).each { instance ->
+        println "${instance.id}##${instance.name}##Fault Set: ${kv_map[instance.faultSetId.toString()]}####" +
+            "auto.scaleio.sds.name=${instance.name}&" +
+            "auto.scaleio.sds.port=${instance.port}&" +
+            "auto.scaleio.sds.software_Version=${instance.softwareVersionInfo}&" +
+            "auto.scaleio.sds.drl_Mode=${instance.drlMode}&" +
+            "auto.scaleio.sds.faultSet=${kv_map[instance.faultSetId.toString()]}&" +
+            "auto.scaleio.sds.protection_DomainId=${kv_map[instance.protectionDomainId.toString()]}"
+    }
+
+    return 0
+
+} catch (Exception e) {
+    println "Error processing data: ${e.message}"
+    return 1
+} finally {
+    // Clean up
+    if (token) {
+        expireToken(httpClient, token)
+    }
+    if (httpClient) {
+        httpClient.close()
+    }
+}
+
+/**
+ * Get authentication token from PowerFlex Manager v4.6.1 API
+ */
+def getToken(httpClient, user, pass) {
+    try {
+        def login_url = "https://" + hostname + "/rest/auth/login"
+
+        def credentials = [
+            username: user,
+            password: pass
+        ]
+        def jsonBody = JsonOutput.toJson(credentials)
+
+        Map headers = [
+            "Content-Type": "application/json"
+        ]
+
+        httpClient.post(login_url, jsonBody, headers)
+
+        Integer statusCode = httpClient.getStatusCode()
+        if (statusCode != 200) {
+            println "ERROR: auth call returned statusCode: ${statusCode}"
+            println "Body: ${httpClient.getResponseBody()}"
+            return null
+        }
+
+        def responseBody = httpClient.getResponseBody().toString()
+        def jsonSlurper = new JsonSlurper()
+        def response = jsonSlurper.parseText(responseBody)
+        def token = response.access_token ?: response.token ?: responseBody.replaceAll("\"", "")
+
+        return token
+    } catch (Exception e) {
+        println "Error getting token: ${e.message}"
+        return null
+    }
+}
+
+/**
+ * Expire authentication token for PowerFlex Manager v4.6.1
+ */
+def expireToken(httpClient, token) {
+    try {
+        def logout_url = "https://" + hostname + "/rest/auth/logout"
+
+        Map headers = [
+            "Authorization": "Bearer ${token}"
+        ]
+
+        httpClient.post(logout_url, "", headers)
+        return httpClient.getStatusCode()
+    } catch (Exception e) {
+        println "Error expiring token: ${e.message}"
+        return 500
+    }
+}
+
+/**
+ * Get API output for given endpoint with PowerFlex Manager v4.6.1
+ */
+def getAPIOutput(httpClient, token, endpoint) {
+    try {
+        def query_url = "https://" + hostname + endpoint
+
+        Map headers = [
+            "Authorization": "Bearer ${token}"
+        ]
+
+        httpClient.get(query_url, headers)
+        return httpClient.getResponseBody()
+    } catch (Exception e) {
+        println "Error getting API output: ${e.message}"
+        return "[]"
+    }
+}
