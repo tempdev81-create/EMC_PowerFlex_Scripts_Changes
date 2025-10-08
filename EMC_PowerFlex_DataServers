@@ -142,3 +142,217 @@ def getAPIOutput(httpClient, token, endpoint) {
         return "[]"
     }
 }
+
+
+
+
+##### for the collection script 
+
+
+import com.santaba.agent.groovyapi.http.HTTP
+import groovy.json.JsonSlurper
+import groovy.json.JsonOutput
+
+hostname = hostProps.get("system.hostname")
+user = hostProps.get("scaleio.user")
+pass = hostProps.get("scaleio.pass")
+
+JsonSlurper slurper = new JsonSlurper()
+
+def httpClient = HTTP.open(hostname, 443)
+
+// generate a token
+def token = getToken(httpClient, user, pass)
+if (token == null) {
+    println "Could not get a valid token, exiting"
+    return 1
+}
+
+try {
+    // GET SDS instances
+    def output = getAPIOutput(httpClient, token, '/api/types/Sds/instances')
+
+    Map membership_state_map = [
+        'Joined':'0',
+        'JoinPending':'1',
+        'Decoupled':'2'
+    ]
+
+    slurper.parseText(output)?.each { instance ->
+        println "${instance.id}.sdsState=" + ((instance.sdsState == 'Normal') ? 0 : 1)
+        println "${instance.id}.membershipState=" + membership_state_map[instance.membershipState?.toString()]
+        println "${instance.id}.mdmConnectionState=" + ((instance.mdmConnectionState == 'Connected') ? 0 : 1)
+        println "${instance.id}.rmcacheMemoryAllocationState=" + ((instance.rmcacheMemoryAllocationState == 'AllocationSuccessful') ? 0 : 1)
+        println "${instance.id}.maintenanceState=" + ((instance.maintenanceState == 'NoMaintenance') ? 0 : 1)
+        println "${instance.id}.authenticationError=" + ((instance.authenticationError == 'None') ? 0 : 1)
+    }
+
+    ArrayList all_request_properties = [
+        // (keep same list of properties as original)
+        '"rfcacheFdWriteTimeGreater1Sec"', '"primaryReadFromRmcacheBwc"', '"bckRebuildWriteBwc"',
+        '"rfcacheReadsSkippedAlignedSizeTooLarge"', '"rfcacheWritesSkippedHeavyLoad"', '"pendingMovingInBckRebuildJobs"',
+        '"rfcacheFdReadTimeGreater1Min"', '"rfcachePoolLockTimeGreater1Sec"', '"rfcachePoolLowResourcesInitiatedPassthroughMode"',
+        '"rfcachePoolPageSize"', '"secondaryReadBwc"', '"BackgroundScannedInMB"',
+        '"primaryReadFromDevBwc"', '"rebalanceReadBwc"', '"rmcache4kbEntryCount"',
+        '"rmcacheCurrNumOf32kbEntries"', '"fwdRebuildReadBwc"', '"rmcacheEntryEvictionCount"',
+        '"rfcachePoolReadPendingG1Millis"', '"rmcacheCurrNumOf16kbEntries"', '"rfcacheFdWritesReceived"',
+        '"rfcacheWritePending"', '"rebalanceWriteBwc"', '"inMaintenanceVacInKb"',
+        '"rfcacheSkippedUnlinedWrite"', '"rfcacheReadsSkippedMaxIoSize"', '"rfcachePoolWriteHit"',
+        '"thinCapacityAllocatedInKm"', '"rmcacheBigBlockEvictionCount"', '"bckRebuildReadBwc"',
+        '"snapCapacityInUseOccupiedInKb"', '"unreachableUnusedCapacityInKb"', '"rfcacheWritesSkippedInternalError"',
+        '"rfcachePoolReadPendingG1Sec"', '"rfcachePoolWritePendingG1Sec"', '"totalReadBwc"',
+        '"rfcachePoolWritePending"', '"rfcacheIosSkipped"', '"pendingMovingInRebalanceJobs"',
+        '"degradedFailedVacInKb"', '"rmcacheSizeInUseInKb"', '"rfcachePoolWritePendingG500Micro"',
+        '"secondaryVacInKb"', '"rfcacheWritesSkippedStuckIo"', '"rfcacheFdWriteTimeGreater1Min"',
+        '"rfcachePoolOpmode"', '"rfcacheReadsSkippedLowResources"', '"rfcacheWritesSkippedLowResources"',
+        '"thickCapacityInUseInKb"', '"rfcacheWritesSkippedCacheMiss"', '"secondaryReadFromRmcacheBwc"',
+        '"rmcacheCurrNumOf64kbEntries"', '"rmcache128kbEntryCount"', '"rfcachePoolReadsPending"',
+        '"primaryReadBwc"', '"maintenanceModeState"', '"rfcachePoolReadPendingG500Micro"',
+        '"capacityInUseInKb"', '"rfcacheWritesSkippedMaxIoSize"', '"rfcacheReadsPending"',
+        '"rfcachePoolContinuosMem"', '"rfcachePoolPagesInuse"', '"rmcacheCurrNumOf8kbEntries"',
+        '"secondaryWriteBwc"', '"rfcachePoolSuspendedPequestsRedundantSearchs"', '"numOfRfcacheDevices"',
+        '"activeMovingInNormRebuildJobs"', '"rfcacheFdReadTimeGreater5Sec"', '"rfcacheReadsSkippedHeavyLoad"',
+        '"rfcachePoolNumOfDriverTheads"', '"rfcachePoolEvictions"', '"pendingMovingOutFwdRebuildJobs"',
+        '"rmcacheSkipCountLargeIo"', '"rfacheReadHit"', '"rfcachePoolNumSrcDevs"', '"BackgroundScanCompareCount"',
+        '"rfcacheReadsReceived"', '"rfcacheReadsSkipped"', '"pendingMovingInFwdRebuildJobs"',
+        '"rmcacheCurrNumOf128kbEntries"', '"rfcachePoolReadHit"', '"snapCapacityInUseInKb"',
+        '"rfcacheFdIoErrors"', '"rmcache32kbEntryCount"', '"rfcacheReadsSkippedLockIos"',
+        '"activeMovingInBckRebuildJobs"', '"pendingMovingInNormRebuildJobs"', '"rebalanceWaitSendQLength"',
+        '"rfcacheFdInlightWrites"', '"rfcacheFdMonitorErrorStuckIo"', '"primaryVacInKb"', '"failedVacInKb"',
+        '"primaryWriteBwc"', '"rfcachePoolSuspendedIosMax"', '"rfcacheWriteMiss"', '"rfcacheReadsSkippedStuckIo"',
+        '"rfcacheReadsSkippedInternalError"', '"rfcacheReadMiss"', '"rmcacheNoEvictionCount"', '"rfcacheFdReadsReceived"',
+        '"rfcachePoolWritePendingG10Millis"', '"rmcacheBigBlockEvictionSizeCountInKb"', '"rmcache64kbEntryCount"',
+        '"rfcacheFdAvgReadTime"', '"protectedVacInKb"', '"rfcacheFdInlightReads"', '"rmcacheSkipCountCacheAllBusy"',
+        '"maxCapacityInKb"', '"rfcacheFdWriteTimeGreater500Millis"', '"activeMovingOutNormRebuildJobs"',
+        '"rebuildPerReceiveJobNetThrottlingInKbps"', '"rfcachePoolSuspendedIos"', '"rmcache8kbEntryCount"',
+        '"pendingMovingRebalanceJobs"', '"rfcacheSourceDeviceWrites"', '"normRebuildReadBwc"', '"degradedHealthyVacInKb"',
+        '"rfcacheReadsFromCache"', '"rfcacheFdReadTimeGreater500Millis"', '"rmcache16kbEntryCount"',
+        '"rmcacheSkipCountUnaligned4kbIo"', '"rfcachePoolNumCacheDevs"', '"rmcacheCurrNumOf4kbEntries"',
+        '"capacityLimitInKb"', '"rfcachePoolInLowMemoryCondition"', '"rfcacheAvgWriteTime"', '"rfcacheIosOutstanding"',
+        '"rfcacheFdAvgWriteTime"', '"fwdRebuildWriteBwc"', '"rfcachePoolSourceIdMismatch"', '"rfcacheSourceDeviceReads"',
+        '"pendingMovingOutBckRebuildJobs"', '"activeMovingOutBckRebuildJobs"', '"fixedReadErrorCount"',
+        '"rfcachePoolMaxIoSize"', '"rebuildWaitSendQLength"', '"rfcachePoolReadPendingG10Millis"',
+        '"rfcacheFdReadTimeGreater1Sec"', '"normRebuildWriteBwc"', '"rfcachePoolIoTimeGreater1Min"',
+        '"pendingMovingOutNormrebuildJobs"', '"activeMovingOutFwdRebuildJobs"', '"totalWriteBwc"',
+        '"activeMovingRebalanceJobs"', '"secondaryReadFromDevBwc"', '"rfcacheAvgReadTime"', '"rmPendingAllocatedInKb"',
+        '"rfcachePoolWriteMiss"', '"unusedCapacityInKb"', '"rebalancePerReceiveJobNetThrottlingInKbps"',
+        '"rfcacheIoErrors"', '"rfcacheFdCacheOverloaded"', '"thinCapacityInUseInKb"', '"rfcachePoolSize"',
+        '"rfcacheFdWriteTimeGreater5Sec"', '"numOfDevices"', '"rfcachePoolCachePages"', '"rfcachePooIosOutstanding"',
+        '"activeMovingInRebalanceJobs"', '"rfcacheWritesReceived"', '"activeMovingInFwdRebuildJobs"',
+        '"rfcachePoolReadMiss"', '"inUseVacInKb"', '"rmcacheEntryEvictionSizeCountInKb"', '"semiProtectedVacInKb"',
+        '"rfcachePoolWritePendingG1Millis"'
+    ]
+
+    String all_request_properties_string = all_request_properties.join(',')
+
+    ArrayList nested_properties = [
+        'primaryReadBwc','primaryWriteBwc','userDataReadBwc','userDataWriteBwc',
+        'totalReadBwc','totalWriteBwc','fwdRebuildReadBwc','fwdRebuildWriteBwc',
+        'bckRebuildReadBwc','bckRebuildWriteBwc','rebalanceReadBwc','rebalanceWriteBwc',
+        'secondaryReadBwc','secondaryWriteBwc','normRebuildReadBwc','normRebuildWriteBwc',
+        'primaryReadFromRmcacheBwc','secondaryReadFromRmcacheBwc'
+    ]
+
+    def post_output = slurper.parseText(postAPIStatsOutput(httpClient, token, '/api/types/Sds/instances/action/querySelectedStatistics', all_request_properties_string))
+
+    if (post_output?.message?.contains("properties should contain only following values")) {
+        def actualMetrics = post_output.message.split("values: ")[1].split(',').collect { '"' + it.replace(".", "") + '"' }
+        post_output = slurper.parseText(postAPIStatsOutput(httpClient, token, '/api/types/Sds/instances/action/querySelectedStatistics', actualMetrics.join(',')))
+    }
+
+    post_output?.each { id, data ->
+        data.each { k,v ->
+            if (nested_properties.contains(k)) {
+                v.each { datapoint, val ->
+                    println "${id}." + dataConverter("${k}_${datapoint}",val)
+                }
+            } else {
+                println "${id}." + dataConverter(k,v)
+            }
+        }
+    }
+
+    return 0
+} catch(Exception e) {
+    println "Error processing SDS statistics: ${e.message}"
+    return 1
+} finally {
+    expireToken(httpClient, token)
+    httpClient.close()
+}
+
+/**
+ * Converts datapoints from Kb to bytes if needed
+ */
+def dataConverter(dp_name, dp_value) {
+    if(dp_name.toString().contains('InKb')) {
+        return "${dp_name.toString().replaceAll('InKb','')}=${dp_value.toLong() * 1024}"
+    }
+    return "${dp_name}=${dp_value}"
+}
+
+/**
+ * Get Bearer token for API access
+ */
+def getToken(httpClient, user, pass) {
+    try {
+        def login_url = "https://${hostname}/rest/auth/login"
+        def credentials = [username: user, password: pass]
+        def jsonBody = JsonOutput.toJson(credentials)
+        def headers = ["Content-Type": "application/json"]
+
+        httpClient.post(login_url, jsonBody, headers)
+
+        if(httpClient.getStatusCode() != 200) {
+            println "ERROR: auth call returned statusCode: ${httpClient.getStatusCode()}"
+            println "Body: ${httpClient.getResponseBody()}"
+            return null
+        }
+
+        def response = new JsonSlurper().parseText(httpClient.getResponseBody().toString())
+        return response.access_token ?: response.token ?: httpClient.getResponseBody().toString().replaceAll('"','')
+    } catch(Exception e) {
+        println "Error getting token: ${e.message}"
+        return null
+    }
+}
+
+/**
+ * Expire token
+ */
+def expireToken(httpClient, token) {
+    try {
+        def logout_url = "https://${hostname}/rest/auth/logout"
+        def headers = ["Authorization": "Bearer ${token}"]
+        httpClient.post(logout_url, '', headers)
+        return httpClient.getStatusCode()
+    } catch(Exception e) {
+        println "Error expiring token: ${e.message}"
+        return null
+    }
+}
+
+/**
+ * GET API output with Bearer token
+ */
+def getAPIOutput(httpClient, token, endpoint) {
+    def query_url = "https://${hostname}${endpoint}"
+    def headers = ["Authorization": "Bearer ${token}"]
+    httpClient.get(query_url, headers)
+    return httpClient.getResponseBody()
+}
+
+/**
+ * POST API output for statistics
+ */
+def postAPIStatsOutput(httpClient, token, endpoint, request_props) {
+    def post_url = "https://${hostname}${endpoint}"
+    def payload = '{"allIds":[""], "properties":[' + request_props + ']}'
+    def headers = [
+        "Content-Type": "application/json",
+        "Authorization": "Bearer ${token}"
+    ]
+    httpClient.post(post_url, payload, headers)
+    return httpClient.getResponseBody()
+}
+
