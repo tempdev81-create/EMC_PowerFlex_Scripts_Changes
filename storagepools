@@ -1,0 +1,474 @@
+###### collection script 
+
+
+import com.santaba.agent.groovyapi.http.HTTP
+import groovy.json.JsonSlurper
+
+hostname = hostProps.get("system.hostname")
+user = hostProps.get("scaleio.user")
+pass = hostProps.get("scaleio.pass")
+
+JsonSlurper slurper = new JsonSlurper()
+
+// instantiate an http client object for the target system
+def httpClient = HTTP.open(hostname, 443)
+
+// generate a token which we will use for subsequent GET requests.
+def token = getToken(httpClient, user, pass)
+
+if (token == null) {
+	println "Could not get a valid token, exiting"
+	return 1
+}
+
+try
+{
+    // The inside double quotes are required for the resulting string
+    ArrayList all_request_properties =
+    [
+	'"failedCapacityInKb"',
+	'"maxCapacityInKb"',
+	'"inUseVacInKb"',
+	'"rfcacheReadsSkippedLowResources"',
+	'"degradedFailedVacInKb"',
+	'"pendingMovingInNormRebuildJobs"',
+	'"degradedHealthyCapacityInKb"',
+	'"unusedCapacityInKb"',
+	'"fwdRebuildReadBwc"',
+	'"pendingNormRebuildCapacityInKb"',
+	'"primaryReadFromDevBwc"',
+	'"capacityInUseInKb"',
+	'"rfcacheWritesReceived"',
+	'"rfcacheWritesSkippedCacheMiss"',
+	'"normRebuildReadBwc"',
+	'"pendingMovingOutBckRebuildJobs"',
+	'"semiProtectedCapacityInKb"',
+	'"primaryWriteBwc"',
+	'"rfcacheReadsSkippedAlignedSizeTooLarge"',
+	'"rebalanceReadBwc"',
+	'"failedVacInKb"',
+	'"numOfUnmappedVolumes"',
+	'"protectedVacInKb"',
+	'"totalWriteBwc"',
+	'"pendingMovingCapacityInKb"',
+	'"rfcacheReadsReceived"',
+	'"rfcacheIoErrors"',
+	'"numOfMappedToAllVolumes"',
+	'"activeRebalanceCapacityInKb"',
+	'"inMaintenanceCapacityInKb"',
+	'"rfcacheReadsSkippedHeavyLoad"',
+	'"rmPendingAllocatedInKb"',
+	'"thickCapacityInUseInKb"',
+	'"capacityLimitInKb"',
+	'"fixedReadErrorCount"',
+	'"pendingBckRebuildCapacityInKb"',
+	'"rfcacheIosSkipped"',
+	'"thinCapacityAllocatedInKm"',
+	'"rfcacheSkippedUnlinedWrite"',
+	'"rfcacheReadsSkipped"',
+	'"rfcacheReadsSkippedLockIos"',
+	'"secondaryVacInKb"',
+	'"activeMovingOutFwdRebuildJobs"',
+	'"secondaryWriteBwc"',
+	'"BackgroundScanCompareCount"',
+	'"numOfVolumes"',
+	'"primaryReadBwc"',
+	'"rfcacheWriteMiss"',
+	'"normRebuildWriteBwc"',
+	'"BackgroundScannedInMB"',
+	'"rfcacheWritesSkippedStuckIo"',
+	'"activeMovingInRebalanceJobs"',
+	'"rfcacheSourceDeviceReads"',
+	'"rfcacheReadsSkippedStuckIo"',
+	'"activeBckRebuildCapacityInKb"',
+	'"pendingMovingOutFwdRebuildJobs"',
+	'"activeMovingInFwdRebuildJobs"',
+	'"rfcacheReadsFromCache"',
+	'"degradedHealthyVacInKb"',
+	'"numOfVolumesInDeletion"',
+	'"activeFwdRebuildCapacityInKb"',
+	'"pendingMovingOutNormrebuildJobs"',
+	'"secondaryReadFromRmcacheBwc"',
+	'"spareCapacityInKb"',
+	'"rfcacheReadsSkippedMaxIoSize"',
+	'"secondaryReadBwc"',
+	'"semiProtectedVacInKb"',
+	'"numOfThickBaseVolumes"',
+	'"thinCapacityInUseInKb"',
+	'"numOfThinBaseVolumes"',
+	'"rfcacheAvgReadTime"',
+	'"rfcacheReadMiss"',
+	'"activeMovingRebalanceJobs"',
+	'"numOfSnapshots"',
+	'"rfcacheReadsPending"',
+	'"numOfDevices"',
+	'"unreachableUnusedCapacityInKb"',
+	'"totalReadBwc"',
+	'"snapCapacityInUseOccupiedInKb"',
+	'"bckRebuildWriteBwc"',
+	'"numOfVtrees"',
+	'"activeNormRebuildCapacityInKb"',
+	'"pendingMovingInBckRebuildJobs"',
+	'"rfacheReadHit"',
+	'"protectedCapacityInKb"',
+	'"rfcacheWritesSkippedHeavyLoad"',
+	'"rfcacheWritePending"',
+	'"rfcacheWritesSkippedLowResources"',
+	'"fwdRebuildCapacityInKb"',
+	'"pendingFwdRebuildCapacityInKb"',
+	'"rfcacheWritesSkippedInternalError"',
+	'"degradedFailedCapacityInKb"',
+	'"pendingMovingInRebalanceJobs"',
+	'"primaryVacInKb"',
+	'"normRebuildCapacityInKb"',
+	'"capacityAvailableForVolumeAllocationInKb"',
+	'"secondaryReadFromDevBwc"',
+	'"rebalanceWriteBwc"',
+	'"pendingMovingRebalanceJobs"',
+	'"rfcacheSourceDeviceWrites"',
+	'"atRestCapacityInKb"',
+	'"bckRebuildReadBwc"',
+	'"pendingRebalanceCapacityInKb"',
+	'"primaryReadFromRmcacheBwc"',
+	'"activeMovingInBckRebuildJobs"',
+	'"activeMovingCapacityInKb"',
+	'"rebalanceCapacityInKb"',
+	'"movingCapacityInKb"',
+	'"fwdRebuildWriteBwc"',
+	'"rfcacheWritesSkippedMaxIoSize"',
+	'"rfcacheAvgWriteTime"',
+	'"bckRebuildCapacityInKb"',
+	'"pendingMovingInFwdRebuildJobs"',
+	'"activeMovingInNormRebuildJobs"',
+	'"activeMovingOutNormRebuildJobs"',
+	'"rfcacheReadsSkippedInternalError"',
+	'"inMaintenanceVacInKb"',
+	'"rfcacheIosOutstanding"',
+	'"activeMovingOutBckRebuildJobs"',
+	'"snapCapacityInUseInKb"'
+	]
+
+    String all_request_properties_string = all_request_properties.join(',')
+    
+    ArrayList nested_properties =
+    [
+    'primaryReadBwc',
+    'primaryWriteBwc',
+    'userDataReadBwc',
+    'userDataWriteBwc',
+    'totalReadBwc',
+    'totalWriteBwc',
+    'fwdRebuildReadBwc',
+    'fwdRebuildWriteBwc',
+    'bckRebuildReadBwc',
+    'bckRebuildWriteBwc',
+    'rebalanceReadBwc',
+    'rebalanceWriteBwc',
+    'secondaryReadBwc',
+    'secondaryWriteBwc',
+    'normRebuildReadBwc',
+    'normRebuildWriteBwc',
+    'primaryReadFromRmcacheBwc',
+    'secondaryReadFromRmcacheBwc'
+    ]
+
+    def post_output = slurper.parseText(postAPIStatsOutput(httpClient, token, '/api/types/StoragePool/instances/action/querySelectedStatistics', all_request_properties_string))
+
+    post_output.each
+    { id, data ->
+
+        // iterate through returned data
+        data.each
+        { k,v ->
+
+            // is this one of the datapoints with nested values ?
+            if(nested_properties.contains(k))
+            {
+                // Yes
+                // Iterate through nested values.
+                v.each
+                { datapoint, val ->
+
+                    // print out.
+                    println "${id}." + dataConverter("${k}_${datapoint}",val)
+                }
+            }
+            else
+            {
+                // print out
+                println "${id}." + dataConverter(k,v)
+            }
+        }
+    }
+
+    return 0
+}
+finally
+{
+    // ensure we expire the token.
+    expireToken(httpClient, token)
+
+    // ensure we close our HTTP session.
+    httpClient.close()
+}
+
+/**
+ * Helper method to quickly and easily convert datapoints from Kb to bytes.
+ * Removes the need to write the same code multilpe times.
+ * @param dp_name
+ * @param dp_value
+ * @return converted value if raw is Kb. Otherwise, returns raw value.
+ */
+def dataConverter(dp_name, dp_value)
+{
+    def datapoint_name
+    def datapoint_value
+
+    // is our datapoint in Kb?
+    if(dp_name.toString().contains('InKb'))
+    {
+        // Yes, convert it.
+        datapoint_name = dp_name.toString().replaceAll('InKb','')
+        datapoint_value = (dp_value.toLong() * 1024)
+    }
+    else
+    {
+        // No, return as is.
+        datapoint_name = dp_name
+        datapoint_value = dp_value
+    }
+
+    return "${datapoint_name}=${datapoint_value}"
+}
+
+/**
+ * Helper method to handle generating a token to access the API.
+ * @param httpClient
+ * @param user
+ * @param pass
+ * @return Returns API access token already base64 encoded.
+ */
+def getToken(httpClient, user, pass)
+{
+	// set basic authentication.
+	httpClient.setAuthentication(user, pass)
+
+	// login url to retrieve token.
+	def login_url = "https://" + hostname + "/api/login"
+
+	// execute GET request
+	httpClient.get(login_url)
+
+	Integer statusCode = httpClient.getStatusCode()
+	if(statusCode != 200) {
+		println "ERROR: auth call returned statusCode: ${statusCode}"
+		println "Body: ${httpClient.getResponseBody()}"
+		return null
+	}
+
+	// save token and strip the parenthesis.
+	def return_token = httpClient.getResponseBody().toString().replaceAll("\"", "")
+
+	// base64 encode the token so we don't have to encode it each time later on.
+	def base64_token = ":${return_token}".trim().bytes.encodeBase64()
+
+	// return the base64 encoded token.
+	return base64_token
+}
+
+/**
+ * Helper method which handles properly expiring the token.
+ * @param httpClient
+ * @param token
+ * @return HTTP return status code.
+ */
+def expireToken(httpClient, token)
+{
+    // login url to retrieve token.
+    def logout_url = "https://" + hostname + "/api/logout"
+
+    Map headers =
+    [
+    "Authorization": "Basic ${token}"
+    ]
+
+    // execute GET request
+    httpClient.get(logout_url, headers)
+
+    return httpClient.getStatusCode()
+}
+
+/**
+ * Helper method which handles GET requests.
+ * @param httpClient
+ * @param token
+ * @param endpoint
+ * @return returns output of GET requests.
+ */
+def getAPIOutput(httpClient, token, endpoint)
+{
+    // login url to retrieve token.
+    def query_url = "https://" + hostname + endpoint
+
+    Map headers =
+    [
+    "Authorization": "Basic ${token}"
+    ]
+
+    // execute GET request
+    httpClient.get(query_url, headers)
+
+    return httpClient.getResponseBody()
+}
+
+/**
+ * Handles API POST requests to retrieve performance statistics.
+ * @param httpClient
+ * @param token
+ * @param endpoint
+ * @param request_props
+ * @return Returns output of API POST request.
+ */
+def postAPIStatsOutput(httpClient, token, endpoint, request_props)
+{
+    def post_url = "https://" + hostname + endpoint
+
+    def payload = '{"allIds":[""], "properties":[' + request_props + ']}'
+
+    Map headers =
+    [
+    "Content-Type" : "application/json",
+    "Authorization": "Basic ${token}"
+    ]
+
+    // execute GET request
+    httpClient.post(post_url, payload, headers)
+
+    return httpClient.getResponseBody()
+}
+
+
+
+
+#####successfully running  active script 
+
+
+import com.santaba.agent.groovyapi.http.HTTP
+import groovy.json.JsonSlurper
+import groovy.json.JsonOutput
+
+// PowerFlex Manager API v4.6.1
+// Retrieves StoragePool instances and maps them to their respective ProtectionDomain
+
+// Host properties
+hostname = hostProps.get("system.hostname")
+user = hostProps.get("scaleio.user")
+pass = hostProps.get("scaleio.pass")
+
+JsonSlurper slurper = new JsonSlurper()
+
+// Initialize HTTP client
+def httpClient = HTTP.open(hostname, 443)
+
+// Authenticate and retrieve token
+def token = getToken(httpClient, user, pass)
+if (token == null) {
+    println "Could not get a valid token, exiting"
+    return 1
+}
+
+try {
+    // Map ProtectionDomain ID → name
+    Map kv_map = [:]
+    def pdOutput = getAPIOutput(httpClient, token, '/api/types/ProtectionDomain/instances')
+    def protectionDomains = slurper.parseText(pdOutput)
+
+    protectionDomains.each { instance ->
+        kv_map.put(instance.id, instance.name)
+    }
+
+    // Retrieve StoragePool instances
+    def spOutput = getAPIOutput(httpClient, token, '/api/types/StoragePool/instances')
+    def storagePools = slurper.parseText(spOutput)
+
+    // Print StoragePool info mapped to ProtectionDomain
+    storagePools.each { instance ->
+        println "${instance.id}##${instance.name}######" +
+                "auto.scaleio.storage_pool.name=${instance.name}&" +
+                "auto.scaleio.storage_pool.protection_domain=${kv_map[instance.protectionDomainId.toString()]}"
+    }
+
+    return 0
+
+} catch (Exception e) {
+    println "Error processing StoragePool data: ${e.message}"
+    return 1
+} finally {
+    // Cleanup
+    if (token) expireToken(httpClient, token)
+    if (httpClient) httpClient.close()
+}
+
+/**
+ * Generate authentication token (PowerFlex Manager v4.6.1)
+ */
+def getToken(httpClient, user, pass) {
+    try {
+        def login_url = "https://${hostname}/rest/auth/login"
+        def credentials = [username: user, password: pass]
+        def jsonBody = JsonOutput.toJson(credentials)
+        def headers = ["Content-Type": "application/json"]
+
+        httpClient.post(login_url, jsonBody, headers)
+        def statusCode = httpClient.getStatusCode()
+
+        if (statusCode != 200) {
+            println "ERROR: auth call returned statusCode: ${statusCode}"
+            println "Body: ${httpClient.getResponseBody()}"
+            return null
+        }
+
+        def responseBody = httpClient.getResponseBody().toString()
+        def json = new JsonSlurper().parseText(responseBody)
+        return json.access_token ?: json.token ?: responseBody.replaceAll("\"", "")
+    } catch (Exception e) {
+        println "Error getting token: ${e.message}"
+        return null
+    }
+}
+
+/**
+ * Expire authentication token
+ */
+def expireToken(httpClient, token) {
+    try {
+        def logout_url = "https://${hostname}/rest/auth/logout"
+        def headers = ["Authorization": "Bearer ${token}"]
+
+        httpClient.post(logout_url, "", headers)
+        return httpClient.getStatusCode()
+    } catch (Exception e) {
+        println "Error expiring token: ${e.message}"
+        return 500
+    }
+}
+
+/**
+ * Retrieve API output for the given endpoint
+ */
+def getAPIOutput(httpClient, token, endpoint) {
+    try {
+        def query_url = "https://${hostname}${endpoint}"
+        def headers = ["Authorization": "Bearer ${token}"]
+
+        httpClient.get(query_url, headers)
+        return httpClient.getResponseBody()
+    } catch (Exception e) {
+        println "Error getting API output: ${e.message}"
+        return "{}"
+    }
+}
+
+
+
+
